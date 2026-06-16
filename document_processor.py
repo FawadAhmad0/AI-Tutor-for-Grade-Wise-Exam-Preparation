@@ -4,8 +4,37 @@ from pathlib import Path
 import re
 
 from PyPDF2 import PdfReader
-from langchain.text_splitter import RecursiveCharacterTextSplitter
-from langchain_openai import OpenAIEmbeddings
+
+# Local fallback for text splitting (replaces langchain RecursiveCharacterTextSplitter)
+class RecursiveCharacterTextSplitter:
+    """Simple splitter that mimics LangChain's behavior for this project."""
+    def __init__(self, chunk_size=1000, chunk_overlap=200, separators=None, length_function=len):
+        self.chunk_size = chunk_size
+        self.chunk_overlap = chunk_overlap
+        self.separators = separators or ["\n\n", "\n", ". ", " ", ""]
+        self.length_function = length_function
+
+    def split_text(self, text: str):
+        # Prefer paragraph breaks, then fallback to sentences/words
+        if not text:
+            return []
+        # Split by primary separator first
+        parts = [text]
+        for sep in self.separators:
+            new_parts = []
+            for p in parts:
+                if len(p) <= self.chunk_size:
+                    new_parts.append(p)
+                else:
+                    # cut into chunks of approximate size
+                    start = 0
+                    while start < len(p):
+                        end = min(start + self.chunk_size, len(p))
+                        new_parts.append(p[start:end])
+                        start = end - self.chunk_overlap if end - self.chunk_overlap > start else end
+            parts = new_parts
+        # Trim whitespace
+        return [p.strip() for p in parts if p.strip()]
 
 from config import Config
 

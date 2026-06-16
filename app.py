@@ -4,718 +4,1481 @@ from datetime import datetime
 from pathlib import Path
 import sys
 
-# Add current directory to path for imports
 sys.path.insert(0, str(Path(__file__).parent))
 
-from config import Config
-from vector_store import VectorStore
+from config.config import Config
+from vector_db.vector_store import VectorStore
 from rag_pipeline import RAGPipeline
 from document_processor import DocumentProcessor
 from groq_models import get_available_models, get_recommended_models
 
-# Page configuration
 st.set_page_config(
-    page_title="3D Reconstruction Research Assistant",
-    page_icon="🔬",
+    page_title="AI Tutor for Grade Wise Exam Preparation",
+    page_icon="🎓",
     layout="wide",
     initial_sidebar_state="expanded"
 )
 
-# Custom CSS for Claude-inspired design
 st.markdown("""
 <style>
-    /* Main background */
-    .stApp {
-        background-color: #f8f7f4;
-    }
-    
-    /* Sidebar styling */
-    [data-testid="stSidebar"] {
-        background-color: #ffffff;
-        border-right: 1px solid #e5e5e5;
-    }
-    
-    /* Hide Streamlit branding */
-    #MainMenu {visibility: hidden;}
-    footer {visibility: hidden;}
-    header {visibility: hidden;}
-    
-    /* Chat message styling */
-    .chat-message {
-        padding: 1.5rem;
-        border-radius: 0.8rem;
-        margin-bottom: 1rem;
-        display: flex;
-        flex-direction: column;
-        animation: fadeIn 0.3s ease-in;
-    }
-    
-    @keyframes fadeIn {
-        from { opacity: 0; transform: translateY(10px); }
-        to { opacity: 1; transform: translateY(0); }
-    }
-    
-    .user-message {
-        background-color: #ffffff;
-        border: 1px solid #e5e5e5;
-        margin-left: 10%;
-    }
-    
-    .assistant-message {
-        background-color: #ffffff;
-        border: 1px solid #e5e5e5;
-        margin-right: 10%;
-    }
-    
-    .message-role {
-        font-weight: 600;
-        margin-bottom: 0.5rem;
-        font-size: 0.9rem;
-        color: #6b6b6b;
-    }
-    
-    .message-content {
-        line-height: 1.6;
-        color: #2d2d2d;
-    }
-    
-    /* Input box styling */
-    .stTextInput input {
-        border-radius: 1rem;
-        border: 1px solid #d4d4d4;
-        padding: 0.75rem 1rem;
-        font-size: 1rem;
-    }
-    
-    /* Button styling */
-    .stButton button {
-        border-radius: 0.5rem;
-        background-color: #d97757;
-        color: white;
-        border: none;
-        padding: 0.5rem 1.5rem;
-        font-weight: 500;
-        transition: all 0.2s;
-    }
-    
-    .stButton button:hover {
-        background-color: #c76847;
-        box-shadow: 0 2px 8px rgba(217, 119, 87, 0.3);
-    }
-    
-    /* Title styling */
-    h1 {
-        color: #2d2d2d;
-        font-weight: 400;
-        font-size: 2rem;
-        text-align: center;
-        margin-top: 2rem;
-    }
-    
-    /* Greeting styling */
-    .greeting-container {
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        flex-direction: column;
-        min-height: 50vh;
-    }
-    
-    .greeting-icon {
-        font-size: 3rem;
-        margin-bottom: 1rem;
-    }
-    
-    .greeting-text {
-        font-size: 2.5rem;
-        color: #2d2d2d;
-        font-weight: 300;
-        margin-bottom: 2rem;
-    }
-    
-    .greeting-subtitle {
-        font-size: 1rem;
-        color: #6b6b6b;
-        margin-bottom: 3rem;
-    }
-    
-    /* Source citation styling */
-    .source-citation {
-        background-color: #f0f0f0;
-        padding: 0.5rem 1rem;
-        border-radius: 0.5rem;
-        margin-top: 1rem;
-        font-size: 0.85rem;
-        color: #555;
-    }
-    
-    /* Status indicator */
-    .status-indicator {
-        display: inline-block;
-        width: 8px;
-        height: 8px;
-        border-radius: 50%;
-        margin-right: 0.5rem;
-    }
-    
-    .status-ready {
-        background-color: #22c55e;
-    }
-    
-    .status-error {
-        background-color: #ef4444;
-    }
-    
-    .status-warning {
-        background-color: #f59e0b;
-    }
-    
-    /* Sidebar navigation */
-    .nav-item {
-        padding: 0.75rem 1rem;
-        margin: 0.25rem 0;
-        border-radius: 0.5rem;
-        cursor: pointer;
-        transition: background-color 0.2s;
-    }
-    
-    .nav-item:hover {
-        background-color: #f3f4f6;
-    }
-    
-    .nav-item-active {
-        background-color: #e5e7eb;
-    }
-    
-    /* Document stats */
-    .doc-stats {
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        color: white;
-        padding: 1rem;
-        border-radius: 0.8rem;
-        margin: 1rem 0;
-    }
-    
-    /* Loading animation */
-    .loading-dots {
-        display: inline-block;
-    }
-    
-    .loading-dots::after {
-        content: '...';
-        animation: dots 1.5s steps(4, end) infinite;
-    }
-    
-    @keyframes dots {
-        0%, 20% { content: '.'; }
-        40% { content: '..'; }
-        60%, 100% { content: '...'; }
-    }
-    
-    /* Model selector styling */
-    .model-selector-row {
-        display: flex;
-        gap: 1rem;
-        margin-bottom: 1rem;
-        align-items: center;
-    }
-    
-    .stSelectbox {
-        flex: 1;
-    }
-    
-    .stSlider {
-        flex: 1;
-    }
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+@import url('https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css');
+
+/* ── Base ─────────────────────────────────────────────── */
+html, body, [class*="css"] {
+    font-family: 'Inter', sans-serif;
+}
+
+.stApp {
+    background: #0d0f1a;
+    color: #e2e8f0;
+}
+
+#MainMenu, footer, header { visibility: hidden; }
+
+/* ── Sidebar ──────────────────────────────────────────── */
+[data-testid="stSidebar"] {
+    background: #0a0c16 !important;
+    border-right: 1px solid rgba(139,92,246,0.15) !important;
+}
+
+[data-testid="stSidebar"] * {
+    color: #cbd5e1 !important;
+}
+
+/* ── Buttons (Streamlit native) ───────────────────────── */
+.stButton > button {
+    background: transparent !important;
+    border: 1px solid rgba(255,255,255,0.08) !important;
+    color: #94a3b8 !important;
+    border-radius: 10px !important;
+    font-size: 13px !important;
+    font-weight: 500 !important;
+    transition: all 0.2s ease !important;
+    text-align: left !important;
+    padding: 0.5rem 1rem !important;
+}
+
+.stButton > button:hover {
+    background: rgba(139,92,246,0.1) !important;
+    border-color: rgba(139,92,246,0.35) !important;
+    color: #a78bfa !important;
+    transform: translateX(2px) !important;
+}
+
+.stButton > button[kind="primary"] {
+    background: linear-gradient(135deg, #7c3aed, #4f46e5) !important;
+    border-color: transparent !important;
+    color: #ffffff !important;
+    box-shadow: 0 4px 14px rgba(124,58,237,0.35) !important;
+}
+
+.stButton > button[kind="primary"]:hover {
+    transform: translateY(-1px) translateX(0px) !important;
+    box-shadow: 0 6px 20px rgba(124,58,237,0.5) !important;
+}
+
+/* ── Sliders ──────────────────────────────────────────── */
+.stSlider > div > div > div > div {
+    background: linear-gradient(90deg, #7c3aed, #4f46e5) !important;
+}
+
+/* ── Selectbox ────────────────────────────────────────── */
+div[data-baseweb="select"] > div {
+    background: rgba(255,255,255,0.04) !important;
+    border: 1px solid rgba(255,255,255,0.08) !important;
+    border-radius: 10px !important;
+    color: #e2e8f0 !important;
+}
+
+div[data-baseweb="select"] > div:hover {
+    border-color: rgba(139,92,246,0.4) !important;
+}
+
+/* ── Text Input ───────────────────────────────────────── */
+.stTextInput input {
+    background: rgba(255,255,255,0.04) !important;
+    border: 1px solid rgba(255,255,255,0.08) !important;
+    border-radius: 12px !important;
+    color: #e2e8f0 !important;
+    padding: 0.65rem 1rem !important;
+    font-size: 14px !important;
+    transition: all 0.2s ease !important;
+}
+
+.stTextInput input:focus {
+    border-color: #7c3aed !important;
+    box-shadow: 0 0 0 3px rgba(124,58,237,0.18) !important;
+}
+
+.stTextInput input::placeholder {
+    color: #475569 !important;
+}
+
+/* ── Alerts / Info ────────────────────────────────────── */
+.stAlert {
+    background: rgba(124,58,237,0.08) !important;
+    border: 1px solid rgba(124,58,237,0.2) !important;
+    border-radius: 12px !important;
+    color: #c4b5fd !important;
+}
+
+/* ── Metrics ──────────────────────────────────────────── */
+[data-testid="stMetricValue"] {
+    color: #a78bfa !important;
+    font-weight: 700 !important;
+    font-size: 2rem !important;
+}
+
+[data-testid="stMetricLabel"] {
+    color: #64748b !important;
+}
+
+/* ── Progress bar ─────────────────────────────────────── */
+.stProgress > div > div > div {
+    background: linear-gradient(90deg, #7c3aed, #4f46e5) !important;
+}
+
+hr { border-color: rgba(255,255,255,0.06) !important; }
+
+/* ═══════════════════════════════════════════════════════
+   CUSTOM COMPONENTS
+═══════════════════════════════════════════════════════ */
+
+/* ── Sidebar Brand ────────────────────────────────────── */
+.brand-block {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 0 18px;
+    border-bottom: 1px solid rgba(139,92,246,0.15);
+    margin-bottom: 10px;
+}
+
+.brand-icon {
+    width: 38px;
+    height: 38px;
+    background: linear-gradient(135deg, #7c3aed, #4f46e5);
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    flex-shrink: 0;
+    box-shadow: 0 4px 12px rgba(124,58,237,0.4);
+}
+
+.brand-name {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    color: #f1f5f9;
+    line-height: 1.2;
+}
+
+.brand-sub {
+    font-size: 10px;
+    color: #64748b;
+    font-weight: 400;
+}
+
+/* ── Nav Section Label ────────────────────────────────── */
+.nav-label {
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: #475569;
+    font-weight: 600;
+    padding: 10px 0 4px;
+}
+
+/* ── Status Pills ─────────────────────────────────────── */
+.status-block {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(255,255,255,0.06);
+}
+
+.status-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 8px;
+    border-radius: 8px;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.06);
+    margin-bottom: 5px;
+    font-size: 11px;
+    color: #64748b;
+}
+
+.dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.dot-green { background: #22c55e; box-shadow: 0 0 6px #22c55e; }
+.dot-amber { background: #f59e0b; box-shadow: 0 0 6px #f59e0b; }
+.dot-red   { background: #ef4444; box-shadow: 0 0 6px #ef4444; }
+
+.model-chip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 8px;
+    border-radius: 8px;
+    background: rgba(124,58,237,0.12);
+    border: 1px solid rgba(124,58,237,0.25);
+    font-size: 11px;
+    color: #a78bfa;
+    margin-bottom: 5px;
+}
+
+/* ── Credit Block ─────────────────────────────────────── */
+.credit-block {
+    margin-top: 12px;
+    padding: 12px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, rgba(124,58,237,0.12), rgba(79,70,229,0.08));
+    border: 1px solid rgba(124,58,237,0.2);
+    text-align: center;
+}
+
+.credit-name {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    background: linear-gradient(135deg, #a78bfa, #818cf8);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    display: block;
+    margin-bottom: 2px;
+}
+
+.credit-label {
+    font-size: 10px;
+    color: #64748b;
+    display: block;
+    margin-bottom: 6px;
+}
+
+.credit-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    border-radius: 20px;
+    background: rgba(124,58,237,0.15);
+    border: 1px solid rgba(124,58,237,0.3);
+    font-size: 10px;
+    color: #a78bfa;
+    font-weight: 500;
+}
+
+/* ── Page Header ──────────────────────────────────────── */
+.page-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 0 20px;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+    margin-bottom: 24px;
+}
+
+.page-title {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 22px;
+    font-weight: 700;
+    color: #f1f5f9;
+}
+
+.page-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 600;
+    background: rgba(34,197,94,0.12);
+    border: 1px solid rgba(34,197,94,0.25);
+    color: #86efac;
+}
+
+/* ── Subject Filter Tabs ──────────────────────────────── */
+.subject-tabs {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+}
+
+.subject-tab {
+    padding: 5px 14px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 500;
+    border: 1px solid rgba(255,255,255,0.08);
+    background: rgba(255,255,255,0.03);
+    color: #64748b;
+    cursor: default;
+    white-space: nowrap;
+}
+
+.subject-tab.active {
+    background: rgba(124,58,237,0.18);
+    border-color: rgba(124,58,237,0.4);
+    color: #a78bfa;
+}
+
+/* ── Greeting / Empty State ───────────────────────────── */
+.greeting-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 52vh;
+    text-align: center;
+    padding: 32px 16px;
+}
+
+.greeting-avatar {
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #7c3aed22, #4f46e522);
+    border: 1px solid rgba(124,58,237,0.3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 32px;
+    margin-bottom: 16px;
+    box-shadow: 0 0 32px rgba(124,58,237,0.2);
+}
+
+.greeting-title {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 28px;
+    font-weight: 700;
+    background: linear-gradient(135deg, #a78bfa, #818cf8, #60a5fa);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 8px;
+}
+
+.greeting-sub {
+    font-size: 14px;
+    color: #64748b;
+    max-width: 400px;
+    line-height: 1.6;
+    margin-bottom: 28px;
+}
+
+/* ── Suggestion Cards ─────────────────────────────────── */
+.suggestion-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    width: 100%;
+    max-width: 480px;
+}
+
+.suggestion-card {
+    padding: 14px;
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 14px;
+    background: rgba(255,255,255,0.02);
+    text-align: left;
+    transition: all 0.2s ease;
+    cursor: default;
+}
+
+.suggestion-card:hover {
+    background: rgba(124,58,237,0.08);
+    border-color: rgba(124,58,237,0.25);
+    transform: translateY(-1px);
+}
+
+.sug-icon {
+    font-size: 20px;
+    margin-bottom: 6px;
+    display: block;
+    color: #7c3aed;
+}
+
+.sug-text {
+    font-size: 12px;
+    color: #94a3b8;
+    line-height: 1.4;
+}
+
+/* ── RAG Pipeline Bar ─────────────────────────────────── */
+.rag-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    border-radius: 10px;
+    background: rgba(124,58,237,0.06);
+    border: 1px solid rgba(124,58,237,0.15);
+    margin: 8px 0;
+    font-size: 11px;
+    color: #64748b;
+    flex-wrap: wrap;
+}
+
+.rag-step {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 9px;
+    border-radius: 20px;
+    font-size: 10px;
+    font-weight: 500;
+    border: 1px solid rgba(255,255,255,0.08);
+    background: rgba(255,255,255,0.03);
+    color: #475569;
+}
+
+.rag-step.active {
+    background: rgba(124,58,237,0.18);
+    border-color: rgba(124,58,237,0.4);
+    color: #a78bfa;
+    animation: ragPulse 1.2s ease-in-out infinite;
+}
+
+.rag-step.done {
+    background: rgba(34,197,94,0.1);
+    border-color: rgba(34,197,94,0.25);
+    color: #86efac;
+}
+
+.rag-arrow { color: #1e293b; font-size: 12px; }
+
+@keyframes ragPulse {
+    0%, 100% { opacity: 0.6; }
+    50% { opacity: 1; }
+}
+
+/* ── Chat Messages ────────────────────────────────────── */
+.chat-msg {
+    padding: 14px 18px;
+    border-radius: 16px;
+    margin-bottom: 12px;
+    animation: msgIn 0.3s cubic-bezier(0.16,1,0.3,1);
+    line-height: 1.65;
+    font-size: 14px;
+}
+
+@keyframes msgIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+.chat-msg-user {
+    background: linear-gradient(135deg, #7c3aed 0%, #4f46e5 100%);
+    color: #f5f3ff;
+    margin-left: 12%;
+    border-bottom-right-radius: 5px;
+    box-shadow: 0 4px 16px rgba(124,58,237,0.25);
+}
+
+.chat-msg-ai {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.07);
+    color: #e2e8f0;
+    margin-right: 12%;
+    border-bottom-left-radius: 5px;
+}
+
+.msg-role {
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 6px;
+    opacity: 0.55;
+}
+
+/* ── Source Citation ──────────────────────────────────── */
+.source-cite {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin: 6px 4px 0 0;
+    padding: 3px 9px;
+    border-radius: 20px;
+    font-size: 10px;
+    font-weight: 500;
+    background: rgba(124,58,237,0.12);
+    border: 1px solid rgba(124,58,237,0.25);
+    color: #a78bfa;
+}
+
+.source-block {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(255,255,255,0.07);
+}
+
+.source-title {
+    font-size: 10px;
+    color: #475569;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    font-weight: 600;
+    margin-bottom: 5px;
+}
+
+/* ── Model Selector Row ───────────────────────────────── */
+.model-label {
+    font-size: 11px;
+    color: #475569;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    margin-bottom: 4px;
+}
+
+/* ── Input Toolbar ────────────────────────────────────── */
+.input-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+    flex-wrap: wrap;
+}
+
+.toolbar-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 9px;
+    border-radius: 20px;
+    font-size: 11px;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.07);
+    color: #475569;
+}
+
+.toolbar-pill.active {
+    background: rgba(124,58,237,0.1);
+    border-color: rgba(124,58,237,0.25);
+    color: #a78bfa;
+}
+
+.toolbar-hint {
+    margin-left: auto;
+    font-size: 10px;
+    color: #334155;
+}
+
+/* ── Doc Progress ─────────────────────────────────────── */
+.doc-row {
+    padding: 12px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+}
+
+.doc-name {
+    font-size: 13px;
+    font-weight: 500;
+    color: #e2e8f0;
+    margin-bottom: 4px;
+}
+
+.doc-meta {
+    font-size: 11px;
+    color: #64748b;
+}
+
+/* ── About Feature Cards ──────────────────────────────── */
+.feature-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 12px;
+    margin: 20px 0;
+}
+
+.feature-card {
+    padding: 16px;
+    border-radius: 14px;
+    border: 1px solid rgba(255,255,255,0.06);
+    background: rgba(255,255,255,0.02);
+}
+
+.feature-icon {
+    font-size: 24px;
+    margin-bottom: 8px;
+    display: block;
+}
+
+.feature-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: #e2e8f0;
+    margin-bottom: 4px;
+}
+
+.feature-desc {
+    font-size: 12px;
+    color: #64748b;
+    line-height: 1.5;
+}
+
+/* ── Stack Card (Tech) ────────────────────────────────── */
+.stack-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    border-radius: 10px;
+    border: 1px solid rgba(255,255,255,0.05);
+    background: rgba(255,255,255,0.02);
+    margin-bottom: 6px;
+    font-size: 13px;
+}
+
+.stack-role { color: #64748b; font-size: 11px; }
+.stack-tech { color: #a78bfa; font-weight: 500; }
+
+/* ── Course Block ─────────────────────────────────────── */
+.course-block {
+    padding: 16px;
+    border-radius: 14px;
+    border: 1px solid rgba(124,58,237,0.2);
+    background: rgba(124,58,237,0.06);
+    margin-top: 16px;
+}
+
+.course-label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #7c3aed;
+    font-weight: 600;
+    margin-bottom: 6px;
+}
+
+.course-value {
+    font-size: 13px;
+    color: #c4b5fd;
+    margin-bottom: 2px;
+}
+
+/* ── Settings Card ────────────────────────────────────── */
+.settings-card {
+    padding: 16px;
+    border-radius: 14px;
+    border: 1px solid rgba(255,255,255,0.06);
+    background: rgba(255,255,255,0.02);
+    margin-bottom: 12px;
+}
+
+.settings-card-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: #94a3b8;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    margin-bottom: 10px;
+}
+
+.api-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 0;
+    font-size: 13px;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    color: #94a3b8;
+}
+
+.api-badge-ok {
+    padding: 2px 8px;
+    border-radius: 20px;
+    font-size: 10px;
+    font-weight: 600;
+    background: rgba(34,197,94,0.12);
+    border: 1px solid rgba(34,197,94,0.25);
+    color: #86efac;
+}
+
+.api-badge-err {
+    padding: 2px 8px;
+    border-radius: 20px;
+    font-size: 10px;
+    font-weight: 600;
+    background: rgba(239,68,68,0.12);
+    border: 1px solid rgba(239,68,68,0.25);
+    color: #fca5a5;
+}
+
+/* ── Version Badge ────────────────────────────────────── */
+.version-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 600;
+    background: rgba(124,58,237,0.1);
+    border: 1px solid rgba(124,58,237,0.25);
+    color: #a78bfa;
+    margin-top: 8px;
+/* ── Clickable Ribbons (Subject Pills) ────────────────── */
+div[class*="st-key-subj_"] {
+    display: inline-block !important;
+    width: auto !important;
+}
+
+div[class*="st-key-subj_"] button {
+    padding: 5px 14px !important;
+    border-radius: 20px !important;
+    font-size: 12px !important;
+    font-weight: 500 !important;
+    border: 1px solid rgba(255,255,255,0.08) !important;
+    background: rgba(255,255,255,0.03) !important;
+    color: #64748b !important;
+    cursor: pointer !important;
+    white-space: nowrap !important;
+    text-align: center !important;
+    justify-content: center !important;
+    align-items: center !important;
+    display: inline-flex !important;
+    height: auto !important;
+    min-height: unset !important;
+    width: auto !important;
+    transition: all 0.2s ease !important;
+}
+
+div[class*="st-key-subj_"] button:hover {
+    background: rgba(124,58,237,0.1) !important;
+    border-color: rgba(124,58,237,0.3) !important;
+    color: #a78bfa !important;
+}
+
+/* ── Clickable Suggestion Cards ───────────────────────── */
+div[class*="st-key-sug_btn_"] button {
+    padding: 14px !important;
+    border: 1px solid rgba(255,255,255,0.06) !important;
+    border-radius: 14px !important;
+    background: rgba(255,255,255,0.02) !important;
+    text-align: left !important;
+    align-items: flex-start !important;
+    justify-content: flex-start !important;
+    display: flex !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    min-height: 100px !important;
+    height: auto !important;
+    cursor: pointer !important;
+    transition: all 0.2s ease !important;
+}
+
+div[class*="st-key-sug_btn_"] button:hover {
+    background: rgba(124,58,237,0.08) !important;
+    border-color: rgba(124,58,237,0.25) !important;
+    transform: translateY(-1px) !important;
+}
+
+div[class*="st-key-sug_btn_"] button p {
+    white-space: pre-line !important;
+    text-align: left !important;
+    width: 100% !important;
+    margin: 0 !important;
+    line-height: 1.4 !important;
+    font-size: 12px !important;
+    color: #94a3b8 !important;
+}
+
+/* Make first line (the emoji) look like the sug-icon */
+div[class*="st-key-sug_btn_"] button p::first-line {
+    font-size: 20px !important;
+    line-height: 2 !important;
+    font-weight: normal !important;
+}
 </style>
 """, unsafe_allow_html=True)
 
 
+# ──────────────────────────────────────────────
+# Session state
+# ──────────────────────────────────────────────
+
 def initialize_session_state():
-    """Initialize session state variables"""
-    if "messages" not in st.session_state:
-        st.session_state.messages = []
-    
-    if "rag_pipeline" not in st.session_state:
-        st.session_state.rag_pipeline = None
-    
-    if "vector_store" not in st.session_state:
-        st.session_state.vector_store = None
-    
-    if "documents_loaded" not in st.session_state:
-        st.session_state.documents_loaded = False
-    
-    if "current_page" not in st.session_state:
-        st.session_state.current_page = "chat"
-    
-    if "model_settings" not in st.session_state:
-        st.session_state.model_settings = {
+    defaults = {
+        "messages": [],
+        "rag_pipeline": None,
+        "vector_store": None,
+        "documents_loaded": False,
+        "current_page": "chat",
+        "model_settings": {
             "temperature": Config.TEMPERATURE,
             "top_k": Config.TOP_K_CHUNKS,
-            "model_name": Config.LLM_MODEL
-        }
+            "model_name": Config.LLM_MODEL,
+        },
+        "active_subject": "All Topics",
+    }
+    for k, v in defaults.items():
+        if k not in st.session_state:
+            st.session_state[k] = v
 
 
 def load_rag_system():
-    """Initialize RAG system components"""
     try:
-        # Initialize vector store
         if st.session_state.vector_store is None:
             st.session_state.vector_store = VectorStore()
-            
-            # Try to load from disk
             if st.session_state.vector_store.load_from_disk():
                 st.session_state.documents_loaded = True
-        
-        # Initialize RAG pipeline
         if st.session_state.rag_pipeline is None:
             st.session_state.rag_pipeline = RAGPipeline(st.session_state.vector_store)
-        
         return True
     except Exception as e:
-        st.error(f"Error initializing RAG system: {str(e)}")
+        st.error(f"Error initialising RAG system: {str(e)}")
         return False
 
 
+# ──────────────────────────────────────────────
+# Sidebar
+# ──────────────────────────────────────────────
+
 def render_sidebar():
-    """Render the sidebar navigation and controls"""
     with st.sidebar:
-        # Logo/Title
-        st.markdown("### 🔬 RAG Research Assistant")
-        st.markdown("---")
-        
+
+        # Brand
+        st.markdown("""
+        <div class="brand-block">
+            <div class="brand-icon">🎓</div>
+            <div>
+                <div class="brand-name">AI Tutor</div>
+                <div class="brand-sub">Grade 1 to 12 · All Subjects</div>
+            </div>
+        </div>
+        """, unsafe_allow_html=True)
+
         # Navigation
-        st.markdown("#### Navigation")
-        
-        if st.button("💬 Chat", use_container_width=True, 
-                    type="primary" if st.session_state.current_page == "chat" else "secondary"):
-            st.session_state.current_page = "chat"
-            st.rerun()
-        
-        if st.button("📚 Documents", use_container_width=True,
-                    type="primary" if st.session_state.current_page == "documents" else "secondary"):
-            st.session_state.current_page = "documents"
-            st.rerun()
-        
-        if st.button("⚙️ Settings", use_container_width=True,
-                    type="primary" if st.session_state.current_page == "settings" else "secondary"):
-            st.session_state.current_page = "settings"
-            st.rerun()
-        
-        if st.button("ℹ️ About", use_container_width=True,
-                    type="primary" if st.session_state.current_page == "about" else "secondary"):
-            st.session_state.current_page = "about"
-            st.rerun()
-        
+        st.markdown('<div class="nav-label">Study</div>', unsafe_allow_html=True)
+
+        pages = [
+            ("💬", "Chat with Tutor", "chat"),
+            ("🃏", "Flashcards",      "flashcards"),
+            ("✏️", "Practice Quiz",   "quiz"),
+            ("📈", "My Progress",     "progress"),
+        ]
+        for icon, label, key in pages:
+            kind = "primary" if st.session_state.current_page == key else "secondary"
+            if st.button(f"{icon}  {label}", use_container_width=True, type=kind, key=f"nav_{key}"):
+                st.session_state.current_page = key
+                st.rerun()
+
+        st.markdown('<div class="nav-label">Manage</div>', unsafe_allow_html=True)
+
+        manage_pages = [
+            ("📚", "Textbooks",  "documents"),
+            ("⚙️", "Settings",   "settings"),
+            ("ℹ️", "About",      "about"),
+        ]
+        for icon, label, key in manage_pages:
+            kind = "primary" if st.session_state.current_page == key else "secondary"
+            if st.button(f"{icon}  {label}", use_container_width=True, type=kind, key=f"nav_{key}"):
+                st.session_state.current_page = key
+                st.rerun()
+
         st.markdown("---")
-        
-        # System status
-        st.markdown("#### System Status")
-        
-        # Check API configuration
-        api_status = "✅ Ready" if Config.API_KEY and Config.API_BASE_URL else "⚠️ Not Configured"
-        st.markdown(f"**API:** {api_status}")
-        
-        # Check documents
-        if st.session_state.documents_loaded:
-            stats = st.session_state.vector_store.get_stats()
-            doc_count = len(stats.get("documents", {}))
-            chunk_count = stats.get("total_chunks", 0)
-            st.markdown(f"**Documents:** {doc_count} loaded")
-            st.markdown(f"**Chunks:** {chunk_count}")
-        else:
-            st.markdown("**Documents:** ⚠️ Not loaded")
-        
+
+        # Model controls
+        st.markdown('<div class="nav-label">Model Controls</div>', unsafe_allow_html=True)
+
+        temp = st.slider("🌡️ Temperature", 0.0, 2.0,
+                         st.session_state.model_settings["temperature"],
+                         step=0.1, key="sb_temp")
+        st.session_state.model_settings["temperature"] = temp
+
+        top_k = st.slider("📚 Retrieval Sources", 1, 10,
+                           st.session_state.model_settings["top_k"],
+                           key="sb_topk")
+        st.session_state.model_settings["top_k"] = top_k
+
         st.markdown("---")
-        
-        # Model Controls
-        st.markdown("#### Model Controls")
-        
-        # Temperature
-        temp_value = st.slider(
-            "🌡️ Temperature",
-            min_value=0.0,
-            max_value=2.0,
-            value=st.session_state.model_settings["temperature"],
-            step=0.1,
-            help="0.0 = precise/factual | 2.0 = creative/varied",
-            key="sidebar_temp_slider"
-        )
-        st.session_state.model_settings["temperature"] = temp_value
-        
-        # Retrieval Sources
-        sources_value = st.slider(
-            "📚 Retrieval Sources",
-            min_value=1,
-            max_value=10,
-            value=st.session_state.model_settings["top_k"],
-            help="Number of document chunks to retrieve",
-            key="sidebar_topk_slider"
-        )
-        st.session_state.model_settings["top_k"] = sources_value
-        
-        st.markdown("---")
-        
-        # New chat button
-        if st.button("🔄 New Chat", use_container_width=True):
+
+        if st.button("🔄  New Chat", use_container_width=True):
             st.session_state.messages = []
             st.rerun()
-        
-        # Footer
+
+        # System status
+        st.markdown("""<div class="status-block">""", unsafe_allow_html=True)
+
+        api_ok = bool(Config.API_KEY and Config.API_BASE_URL)
+        dot_cls = "dot-green" if api_ok else "dot-red"
+        api_label = "API ready" if api_ok else "API not configured"
+        st.markdown(f"""
+        <div class="status-row">
+            <span class="dot {dot_cls}"></span>{api_label}
+        </div>""", unsafe_allow_html=True)
+
+        if st.session_state.documents_loaded:
+            stats = st.session_state.vector_store.get_stats()
+            dc = len(stats.get("documents", {}))
+            cc = stats.get("total_chunks", 0)
+            st.markdown(f"""
+            <div class="status-row">
+                <span class="dot dot-green"></span>{dc} books · {cc} chunks
+            </div>""", unsafe_allow_html=True)
+        else:
+            st.markdown("""
+            <div class="status-row">
+                <span class="dot dot-amber"></span>No documents loaded
+            </div>""", unsafe_allow_html=True)
+
+        model_short = st.session_state.model_settings["model_name"].split("-")[0].upper()
+        st.markdown(f"""
+        <div class="model-chip">🤖 {st.session_state.model_settings["model_name"]}</div>
+        """, unsafe_allow_html=True)
+
+        st.markdown("</div>", unsafe_allow_html=True)
+
+        # ── Developer Credit ──
         st.markdown("---")
-        st.markdown("**CSE-848** • NUST SMME")
-        st.markdown("*Generative AI & Applications*")
+        st.markdown("""
+        <div class="credit-block">
+            <span class="credit-name">✨ Fawad Ahmad</span>
+            <span class="credit-label">Developer & AI Engineer</span>
+            <span class="credit-badge">🎓 NUST SMME</span>
+        </div>
+        """, unsafe_allow_html=True)
+
+
+# ──────────────────────────────────────────────
+# Chat page
+# ──────────────────────────────────────────────
+
+SUBJECTS = ["All Topics", "Living Things", "Matter & Energy", "Earth & Space", "Human Body"]
+
+SUGGESTIONS = [
+    ("🌿", "What is photosynthesis?"),
+    ("💧", "Three states of matter"),
+    ("❤️", "How does the heart work?"),
+    ("🪐", "Tell me about the planets"),
+]
 
 
 def render_greeting():
-    """Render the initial greeting screen"""
-    # Get current time for greeting
-    current_hour = datetime.now().hour
-    if current_hour < 12:
-        greeting = "Good morning"
-    elif current_hour < 18:
-        greeting = "Good afternoon"
-    else:
-        greeting = "Good evening"
-    
+    hour = datetime.now().hour
+    greeting = "Good morning" if hour < 12 else ("Good afternoon" if hour < 18 else "Good evening")
+
     st.markdown(f"""
-    <div class="greeting-container">
-        <div class="greeting-icon">🔬</div>
-        <div class="greeting-text">{greeting}!</div>
-        <div class="greeting-subtitle">Ask me anything about your research papers</div>
+    <div class="greeting-wrap">
+        <div class="greeting-avatar">🤖</div>
+        <div class="greeting-title">{greeting}!</div>
+        <div class="greeting-sub">
+            I'm your personal AI Tutor. Ask me anything from your 1 to 12 textbooks
+            — I'll find the exact answer with page references.
+        </div>
+    </div>
+    """, unsafe_allow_html=True)
+
+    # Suggestion cards
+    col1, col2 = st.columns(2)
+    for i, (icon, text) in enumerate(SUGGESTIONS):
+        col = col1 if i % 2 == 0 else col2
+        with col:
+            if st.button(f"{icon}\n\n{text}", key=f"sug_btn_{i}", use_container_width=True):
+                process_user_query(text)
+                st.rerun()
+
+
+def render_message(role, content, sources=None):
+    cls = "chat-msg-user" if role == "user" else "chat-msg-ai"
+    role_label = "You" if role == "user" else "AI Tutor"
+
+    sources_html = ""
+    if sources and role == "assistant":
+        sources_html = '<div class="source-block"><div class="source-title">📖 Sources</div>'
+        for s in sources:
+            sources_html += f'<span class="source-cite">📄 {s["document"]} · Page {s["page"]}</span>'
+        sources_html += "</div>"
+
+    st.markdown(f"""
+    <div class="chat-msg {cls}">
+        <div class="msg-role">{role_label}</div>
+        <div>{content}</div>
+        {sources_html}
     </div>
     """, unsafe_allow_html=True)
 
 
-def render_message(role, content, sources=None):
-    """Render a chat message"""
-    message_class = "user-message" if role == "user" else "assistant-message"
-    role_display = "You" if role == "user" else "Assistant"
-    
-    html = f"""
-    <div class="chat-message {message_class}">
-        <div class="message-role">{role_display}</div>
-        <div class="message-content">{content}</div>
-    """
-    
-    # Add sources if provided
-    if sources and role == "assistant":
-        sources_html = "<div class='source-citation'><strong>Sources:</strong><br>"
-        for source in sources:
-            sources_html += f"• {source['document']}, Page {source['page']}<br>"
-        sources_html += "</div>"
-        html += sources_html
-    
+def render_rag_steps(active_step: int):
+    """active_step: 1=Retrieve  2=Rank  3=Generate  4=Done(all done)"""
+    steps = [
+        ("🔍", "Retrieve"),
+        ("📊", "Rank"),
+        ("✨", "Generate"),
+        ("✅", "Done"),
+    ]
+    html = '<div class="rag-bar">⚡ RAG Pipeline&nbsp;&nbsp;'
+    for i, (icon, label) in enumerate(steps, 1):
+        if active_step > i:
+            cls = "done"
+        elif active_step == i:
+            cls = "active"
+        else:
+            cls = ""
+        html += f'<span class="rag-step {cls}">{icon} {label}</span>'
+        if i < len(steps):
+            html += '<span class="rag-arrow">›</span>'
     html += "</div>"
-    st.markdown(html, unsafe_allow_html=True)
+    return html
 
 
 def on_model_change():
-    """Callback when model is changed - syncs selectbox value to session state"""
     st.session_state.model_settings["model_name"] = st.session_state.model_selector_key
 
 
-def on_send_button_click():
-    """Callback when send button is clicked"""
-    user_input = st.session_state.user_input
-    if user_input and user_input.strip():
-        # Process the query
-        process_user_query(user_input)
-        # Clear the input field after processing
+def on_send():
+    q = st.session_state.user_input
+    if q and q.strip():
+        process_user_query(q)
         st.session_state.user_input = ""
 
 
 def render_chat_page():
-    """Render the main chat interface with model selector directly above input"""
-    # Display chat history
+    # Render columns for subject selection
+    cols = st.columns(len(SUBJECTS))
+    for i, s in enumerate(SUBJECTS):
+        key_name = f"subj_{s.lower().replace(' & ', '_').replace(' ', '_')}"
+        if cols[i].button(s, key=key_name, use_container_width=True):
+            st.session_state.active_subject = s
+            if s != "All Topics":
+                process_user_query(f"Provide a quick detail response on the topic: {s}.")
+            st.rerun()
+
+    # Dynamic CSS to highlight the active tab
+    active_key = f"subj_{st.session_state.active_subject.lower().replace(' & ', '_').replace(' ', '_')}"
+    st.markdown(f"""
+    <style>
+    div.st-key-{active_key} button {{
+        background: rgba(124,58,237,0.18) !important;
+        border-color: rgba(124,58,237,0.4) !important;
+        color: #a78bfa !important;
+    }}
+    </style>
+    """, unsafe_allow_html=True)
+
+    # Messages or greeting
     if not st.session_state.messages:
         render_greeting()
     else:
-        for message in st.session_state.messages:
-            render_message(
-                message["role"],
-                message["content"],
-                message.get("sources")
-            )
-    
-    # Add spacing
+        for msg in st.session_state.messages:
+            render_message(msg["role"], msg["content"], msg.get("sources"))
+
     st.markdown("<br>", unsafe_allow_html=True)
-    
-    # Dynamically fetch available Groq models
+
+    # Model selector
     try:
         available_models = get_available_models(include_preview=False)
-    except Exception as e:
-        # Fallback models if API is unavailable
+    except Exception:
         available_models = [
             "llama-3.3-70b-versatile",
             "llama-3.1-70b-versatile",
             "llama-3.1-8b-instant",
             "mixtral-8x7b-32768",
-            "gemma-7b-it"
+            "gemma-7b-it",
         ]
-    
-    # Model Selector - DIRECTLY ABOVE INPUT (Claude-style)
-    st.markdown("**Model:**")
-    
-    current_model = st.session_state.model_settings["model_name"]
-    model_index = available_models.index(current_model) if current_model in available_models else 0
-    
-    # Selectbox with proper state management
-    st.selectbox(
-        "Select Model",
-        options=available_models,
-        index=model_index,
-        key="model_selector_key",
-        on_change=on_model_change,
-        label_visibility="collapsed"
-    )
-    
+
+    st.markdown('<div class="model-label">🤖 Model</div>', unsafe_allow_html=True)
+    cur = st.session_state.model_settings["model_name"]
+    idx = available_models.index(cur) if cur in available_models else 0
+    st.selectbox("Model", available_models, index=idx,
+                 key="model_selector_key", on_change=on_model_change,
+                 label_visibility="collapsed")
+
     st.markdown("<br>", unsafe_allow_html=True)
-    
-    # Input and Send Button
-    col1, col2 = st.columns([6, 1])
-    
-    with col1:
-        st.text_input(
-            "Message",
-            placeholder="Ask a question about your research papers...",
-            key="user_input",
-            label_visibility="collapsed"
-        )
-    
-    with col2:
-        st.button("Send", use_container_width=True, on_click=on_send_button_click)
+
+    # Input row
+    c1, c2 = st.columns([6, 1])
+    with c1:
+        st.text_input("Message", placeholder="Ask me anything from your textbooks…",
+                      key="user_input", label_visibility="collapsed")
+    with c2:
+        st.button("Send ↑", use_container_width=True, on_click=on_send, type="primary")
+
+    # Toolbar pills
+    st.markdown("""
+    <div class="input-toolbar">
+        <span class="toolbar-pill active">📚 Textbook RAG</span>
+        <span class="toolbar-pill">🌐 Web Search</span>
+        <span class="toolbar-pill">📎 Attach PDF</span>
+        <span class="toolbar-hint">Answers grounded strictly in your textbooks</span>
+    </div>
+    """, unsafe_allow_html=True)
 
 
 def process_user_query(query):
-    """Process user query through RAG pipeline"""
-    # Add user message to chat
-    st.session_state.messages.append({
-        "role": "user",
-        "content": query
-    })
-    
-    # Check if system is ready
-    is_ready, message = st.session_state.rag_pipeline.is_ready()
-    
+    st.session_state.messages.append({"role": "user", "content": query})
+
+    is_ready, msg = st.session_state.rag_pipeline.is_ready()
     if not is_ready:
         st.session_state.messages.append({
             "role": "assistant",
-            "content": f"⚠️ System not ready: {message}\n\nPlease configure your API keys and load documents first.",
-            "sources": None
+            "content": f"⚠️ System not ready: {msg}\n\nPlease configure your API keys and load documents first.",
+            "sources": None,
         })
         return
-    
-    # Show processing indicator
-    with st.spinner("Thinking..."):
-        try:
-            # Get response from RAG pipeline
+
+    rag_placeholder = st.empty()
+
+    try:
+        rag_placeholder.markdown(render_rag_steps(1), unsafe_allow_html=True)
+        time.sleep(0.5)
+        rag_placeholder.markdown(render_rag_steps(2), unsafe_allow_html=True)
+        time.sleep(0.4)
+        rag_placeholder.markdown(render_rag_steps(3), unsafe_allow_html=True)
+
+        with st.spinner(""):
             response = st.session_state.rag_pipeline.process_query(
                 query,
                 temperature=st.session_state.model_settings["temperature"],
                 model_name=st.session_state.model_settings["model_name"],
-                top_k=st.session_state.model_settings["top_k"]
+                top_k=st.session_state.model_settings["top_k"],
             )
-            
-            # Add assistant response to chat
-            st.session_state.messages.append({
-                "role": "assistant",
-                "content": response.answer,
-                "sources": response.sources
-            })
-            
-        except Exception as e:
-            st.session_state.messages.append({
-                "role": "assistant",
-                "content": f"❌ Error: {str(e)}\n\nPlease check your configuration and try again.",
-                "sources": None
-            })
 
+        rag_placeholder.markdown(render_rag_steps(4), unsafe_allow_html=True)
+        time.sleep(0.4)
+        rag_placeholder.empty()
+
+        st.session_state.messages.append({
+            "role": "assistant",
+            "content": response.answer,
+            "sources": response.sources,
+        })
+
+    except Exception as e:
+        rag_placeholder.empty()
+        st.session_state.messages.append({
+            "role": "assistant",
+            "content": f"❌ Error: {str(e)}\n\nPlease check your configuration and try again.",
+            "sources": None,
+        })
+
+
+# ──────────────────────────────────────────────
+# Documents page
+# ──────────────────────────────────────────────
 
 def render_documents_page():
-    """Render the documents management page"""
-    st.title("📚 Document Management")
-    
-    # Document statistics
+    st.markdown("""
+    <div class="page-header">
+        <span class="page-title">📚 Textbooks</span>
+        <span class="page-badge">📂 Document Manager</span>
+    </div>
+    """, unsafe_allow_html=True)
+
     if st.session_state.documents_loaded:
         stats = st.session_state.vector_store.get_stats()
-        
-        col1, col2, col3 = st.columns(3)
-        
-        with col1:
-            st.metric("Documents", len(stats.get("documents", {})))
-        
-        with col2:
-            st.metric("Total Chunks", stats.get("total_chunks", 0))
-        
-        with col3:
-            st.metric("Embedding Dimension", stats.get("dimension", 0))
-        
+        c1, c2, c3 = st.columns(3)
+        c1.metric("Documents", len(stats.get("documents", {})))
+        c2.metric("Total Chunks", stats.get("total_chunks", 0))
+        c3.metric("Embedding Dim", stats.get("dimension", 0))
+
         st.markdown("---")
-        
-        # Document list
-        st.subheader("Loaded Documents")
-        for doc_name, chunk_count in stats.get("documents", {}).items():
-            st.markdown(f"**{doc_name}**")
-            st.progress(min(chunk_count / stats.get("total_chunks", 1), 1.0))
-            st.caption(f"{chunk_count} chunks")
-            st.markdown("<br>", unsafe_allow_html=True)
-    
+        st.markdown("**Loaded documents**")
+        total = stats.get("total_chunks", 1)
+        for name, cnt in stats.get("documents", {}).items():
+            st.markdown(f"""
+            <div class="doc-row">
+                <div class="doc-name">📄 {name}</div>
+                <div class="doc-meta">{cnt} chunks</div>
+            </div>
+            """, unsafe_allow_html=True)
+            st.progress(min(cnt / total, 1.0))
     else:
-        st.warning("No documents loaded. Please process documents first.")
-    
+        st.warning("No documents loaded yet. Process your textbooks below.")
+
     st.markdown("---")
-    
-    # Process documents button
-    st.subheader("Process New Documents")
+    st.markdown("**Process new documents**")
     st.info(f"📁 Document directory: `{Config.DATA_DIR}`")
-    
-    if st.button("🔄 Process Documents", use_container_width=True):
+    if st.button("🔄  Process Documents", use_container_width=True, type="primary"):
         process_documents()
 
 
 def process_documents():
-    """Process documents and create vector store"""
-    with st.spinner("Processing documents..."):
+    with st.spinner("Processing documents…"):
         try:
-            # Initialize processor
             processor = DocumentProcessor()
-            
-            # Process all documents
-            progress_bar = st.progress(0)
-            status_text = st.empty()
-            
-            status_text.text("Loading documents...")
-            progress_bar.progress(0.2)
-            
+            pb = st.progress(0)
+            status = st.empty()
+
+            status.text("Loading documents…")
+            pb.progress(0.2)
             chunks, embeddings = processor.process_all_documents()
-            
+
             if not chunks or not embeddings:
                 st.error("Failed to process documents!")
                 return
-            
-            status_text.text("Creating vector store...")
-            progress_bar.progress(0.6)
-            
-            # Create vector store
-            vector_store = VectorStore()
-            vector_store.add_documents(chunks, embeddings)
-            
-            status_text.text("Saving to disk...")
-            progress_bar.progress(0.8)
-            
-            # Save to disk
-            vector_store.save_to_disk()
-            
-            progress_bar.progress(1.0)
-            status_text.text("Complete!")
-            
-            # Update session state
-            st.session_state.vector_store = vector_store
+
+            status.text("Building vector store…")
+            pb.progress(0.6)
+            vs = VectorStore()
+            vs.add_documents(chunks, embeddings)
+
+            status.text("Saving to disk…")
+            pb.progress(0.85)
+            vs.save_to_disk()
+
+            pb.progress(1.0)
+            status.text("Done!")
+
+            st.session_state.vector_store = vs
             st.session_state.documents_loaded = True
-            
-            # Reinitialize RAG pipeline
-            st.session_state.rag_pipeline = RAGPipeline(vector_store)
-            
-            st.success(f"✅ Successfully processed {len(chunks)} chunks!")
+            st.session_state.rag_pipeline = RAGPipeline(vs)
+
+            st.success(f"✅ Processed {len(chunks)} chunks successfully!")
             time.sleep(1)
             st.rerun()
-            
         except Exception as e:
-            st.error(f"Error processing documents: {str(e)}")
+            st.error(f"Error: {str(e)}")
 
+
+# ──────────────────────────────────────────────
+# Settings page
+# ──────────────────────────────────────────────
 
 def render_settings_page():
-    """Render the settings page"""
-    st.title("⚙️ Settings")
-    
-    st.info("""
-    ℹ️ **Note:** Model settings are now configurable directly on the chat page for easier access. 
-    You can adjust them anytime while chatting.
-    """)
-    
+    st.markdown("""
+    <div class="page-header">
+        <span class="page-title">⚙️ Settings</span>
+        <span class="page-badge">🔧 Configuration</span>
+    </div>
+    """, unsafe_allow_html=True)
+
+    st.markdown("""
+    <div class="settings-card">
+        <div class="settings-card-title">API Configuration</div>
+    """, unsafe_allow_html=True)
+
+    api_key_cls = "api-badge-ok" if Config.API_KEY else "api-badge-err"
+    api_key_txt = "Configured ✓" if Config.API_KEY else "Not set ✗"
+    api_url_cls = "api-badge-ok" if Config.API_BASE_URL else "api-badge-err"
+    api_url_txt = "Configured ✓" if Config.API_BASE_URL else "Not set ✗"
+
+    st.markdown(f"""
+        <div class="api-row">
+            <span>API Key</span>
+            <span class="{api_key_cls}">{api_key_txt}</span>
+        </div>
+        <div class="api-row">
+            <span>Base URL</span>
+            <span class="{api_url_cls}">{api_url_txt}</span>
+        </div>
+    </div>
+    """, unsafe_allow_html=True)
+
+    st.info("Update these values in your `.env` file or `config.py`.")
+
     st.markdown("---")
-    
-    # API Configuration
-    st.subheader("API Configuration")
-    
-    api_key_status = "✅ Configured" if Config.API_KEY else "❌ Not Set"
-    api_url_status = "✅ Configured" if Config.API_BASE_URL else "❌ Not Set"
-    
-    st.info(f"""
-    **API Key:** {api_key_status}  
-    **Base URL:** {api_url_status}
-    
-    Update these in your `.env` file or `config.py`
-    """)
-    
-    st.markdown("---")
-    
-    # System Info
-    st.subheader("System Information")
-    
+    st.markdown("**System information**")
     st.code(Config.get_summary(), language=None)
 
 
-def render_about_page():
-    """Render the about page"""
-    st.title("ℹ️ About")
-    
-    st.markdown("""
-    ### 🔬 3D Reconstruction Research Assistant
-    
-    An intelligent document Q&A system powered by Retrieval-Augmented Generation (RAG) 
-    for analyzing research papers on 3D reconstruction and computer vision.
-    
-    #### Features
-    - **📚 Document Processing:** Automatically chunks and indexes research papers
-    - **🔍 Semantic Search:** Finds relevant information using vector similarity
-    - **🤖 AI-Powered Answers:** Generates accurate responses grounded in your documents
-    - **📊 Source Citations:** Always provides references to source papers
-    - **⚡ Anti-Hallucination:** Configured to only answer from provided documents
-    - **🎛️ Easy Model Selection:** Switch models directly from the chat interface
-    
-    #### Technology Stack
-    - **Frontend:** Streamlit
-    - **Vector Database:** FAISS
-    - **Embeddings:** Local (Sentence Transformers) or API-based
-    - **LLM:** Groq Llama 3.3 70B (or custom)
-    - **Document Processing:** PyMuPDF, LangChain
-    
-    #### Course Information
-    - **Course:** CSE-848 - Generative AI and Applications
-    - **University:** NUST (SMME)
-    - **Project:** Smart RAG Document Q&A System
-    
-    ---
-    
-    **Version:** 1.1.0  
-    **Last Updated:** December 2024
-    """)
+# ──────────────────────────────────────────────
+# About page
+# ──────────────────────────────────────────────
 
+def render_about_page():
+    st.markdown("""
+    <div class="page-header">
+        <span class="page-title">ℹ️ About</span>
+        <span class="page-badge">🎓 AI Tutor v2.0</span>
+    </div>
+    """, unsafe_allow_html=True)
+
+    st.markdown("""
+    <p style="color:#94a3b8;font-size:14px;line-height:1.7;max-width:620px;">
+    An intelligent, interactive AI Tutor powered by Retrieval-Augmented Generation (RAG), 
+    designed to help Grade 4 and Grade 5 students master their General Science curriculum.
+    Answers are always grounded in the loaded textbooks — no hallucination, with full page citations.
+    </p>
+    """, unsafe_allow_html=True)
+
+    st.markdown("<br>", unsafe_allow_html=True)
+    st.markdown("**Key features**")
+    st.markdown("""
+    <div class="feature-grid">
+        <div class="feature-card">
+            <span class="feature-icon">📚</span>
+            <div class="feature-title">Document Processing</div>
+            <div class="feature-desc">Automatically chunks and indexes large textbooks and educational PDFs.</div>
+        </div>
+        <div class="feature-card">
+            <span class="feature-icon">🔍</span>
+            <div class="feature-title">Semantic Search</div>
+            <div class="feature-desc">Finds relevant concepts using FAISS vector similarity search.</div>
+        </div>
+        <div class="feature-card">
+            <span class="feature-icon">🤖</span>
+            <div class="feature-title">Anti-Hallucination</div>
+            <div class="feature-desc">Strictly adheres to loaded educational material — no made-up facts.</div>
+        </div>
+        <div class="feature-card">
+            <span class="feature-icon">📖</span>
+            <div class="feature-title">Page Citations</div>
+            <div class="feature-desc">Every answer references the exact source page from your textbook.</div>
+        </div>
+        <div class="feature-card">
+            <span class="feature-icon">⚡</span>
+            <div class="feature-title">Live RAG Pipeline</div>
+            <div class="feature-desc">See Retrieve → Rank → Generate steps animate in real time.</div>
+        </div>
+        <div class="feature-card">
+            <span class="feature-icon">🎛️</span>
+            <div class="feature-title">Model Switching</div>
+            <div class="feature-desc">Switch underlying AI models dynamically from the chat interface.</div>
+        </div>
+    </div>
+    """, unsafe_allow_html=True)
+
+    st.markdown("<br>", unsafe_allow_html=True)
+    st.markdown("**Technology stack**")
+    stack = [
+        ("Frontend",         "Streamlit · Custom CSS"),
+        ("Vector Database",  "FAISS"),
+        ("Embeddings",       "Sentence Transformers (local)"),
+        ("LLM",              "Groq · Llama 3.3 70B"),
+        ("Document Parser",  "PyMuPDF · LangChain"),
+    ]
+    for role, tech in stack:
+        st.markdown(f"""
+        <div class="stack-item">
+            <span class="stack-role">{role}</span>
+            <span class="stack-tech">{tech}</span>
+        </div>
+        """, unsafe_allow_html=True)
+
+    st.markdown("""
+    <div class="course-block">
+        <div class="course-label">Course information</div>
+        <div class="course-value">🏛️ NUST · SMME</div>
+        <div class="course-value">📂 Smart RAG Document Q&A System</div>
+    </div>
+    """, unsafe_allow_html=True)
+
+    st.markdown("<br>", unsafe_allow_html=True)
+
+    # ── Prominent Developer Credit ──
+    st.markdown("""
+    <div style="
+        padding: 24px;
+        border-radius: 18px;
+        border: 1px solid rgba(124,58,237,0.35);
+        background: linear-gradient(135deg, rgba(124,58,237,0.12), rgba(79,70,229,0.08));
+        text-align: center;
+        margin-top: 8px;
+    ">
+        <div style="font-size:32px;margin-bottom:10px;">🌟</div>
+        <div style="
+            font-family:'Space Grotesk',sans-serif;
+            font-size:11px;
+            text-transform:uppercase;
+            letter-spacing:0.12em;
+            color:#7c3aed;
+            font-weight:600;
+            margin-bottom:6px;
+        ">Developed with ❤️ by</div>
+        <div style="
+            font-family:'Space Grotesk',sans-serif;
+            font-size:26px;
+            font-weight:700;
+            background:linear-gradient(135deg,#a78bfa,#818cf8,#60a5fa);
+            -webkit-background-clip:text;
+            -webkit-text-fill-color:transparent;
+            background-clip:text;
+            margin-bottom:8px;
+        ">Fawad Ahmad</div>
+        <div style="font-size:13px;color:#64748b;margin-bottom:14px;">
+            AI Engineer · NUST SMME
+        </div>
+        <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;">
+            <span style="
+                padding:4px 14px;border-radius:20px;font-size:11px;font-weight:600;
+                background:rgba(34,197,94,0.12);border:1px solid rgba(34,197,94,0.25);color:#86efac;
+            ">🎓 NUST Graduate</span>
+            <span style="
+                padding:4px 14px;border-radius:20px;font-size:11px;font-weight:600;
+                background:rgba(124,58,237,0.15);border:1px solid rgba(124,58,237,0.3);color:#a78bfa;
+            ">🤖 RAG Specialist</span>
+            <span style="
+                padding:4px 14px;border-radius:20px;font-size:11px;font-weight:600;
+                background:rgba(59,130,246,0.12);border:1px solid rgba(59,130,246,0.25);color:#93c5fd;
+            ">🚀 Groq · Llama 3.3</span>
+        </div>
+    </div>
+    <div class="version-badge" style="display:flex;justify-content:center;margin-top:12px;">
+        🏷️ Version 2.0.0 · AI Tutor Edition · 2026
+    </div>
+    """, unsafe_allow_html=True)
+
+
+# ──────────────────────────────────────────────
+# Stub pages (Flashcards / Quiz / Progress)
+# ──────────────────────────────────────────────
+
+def render_stub_page(icon, title, description):
+    st.markdown(f"""
+    <div class="page-header">
+        <span class="page-title">{icon} {title}</span>
+    </div>
+    <div style="
+        padding: 48px 32px;
+        border-radius: 18px;
+        border: 1px dashed rgba(124,58,237,0.25);
+        background: rgba(124,58,237,0.04);
+        text-align: center;
+        color: #64748b;
+    ">
+        <div style="font-size:48px;margin-bottom:16px;">{icon}</div>
+        <div style="font-size:16px;font-weight:500;color:#94a3b8;margin-bottom:8px;">{title} — Coming Soon</div>
+        <div style="font-size:13px;max-width:360px;margin:0 auto;line-height:1.6;">{description}</div>
+    </div>
+    """, unsafe_allow_html=True)
+
+
+# ──────────────────────────────────────────────
+# Main
+# ──────────────────────────────────────────────
 
 def main():
-    """Main application entry point"""
-    # Initialize session state
     initialize_session_state()
-    
-    # Load RAG system
+
     if not load_rag_system():
-        st.error("Failed to initialize RAG system. Please check your configuration.")
+        st.error("Failed to initialise RAG system. Please check your configuration.")
         return
-    
-    # Render sidebar
+
     render_sidebar()
-    
-    # Render current page
-    if st.session_state.current_page == "chat":
+
+    page = st.session_state.current_page
+
+    if page == "chat":
         render_chat_page()
-    elif st.session_state.current_page == "documents":
+    elif page == "documents":
         render_documents_page()
-    elif st.session_state.current_page == "settings":
+    elif page == "settings":
         render_settings_page()
-    elif st.session_state.current_page == "about":
+    elif page == "about":
         render_about_page()
+    elif page == "flashcards":
+        render_stub_page("🃏", "Flashcards",
+                         "Auto-generated flashcards from your textbooks will appear here for quick revision before exams.")
+    elif page == "quiz":
+        render_stub_page("✏️", "Practice Quiz",
+                         "Topic-based multiple-choice quizzes generated from your curriculum will be available here.")
+    elif page == "progress":
+        render_stub_page("📈", "My Progress",
+                         "Track your study streaks, quiz scores, and topic mastery over time.")
 
 
 if __name__ == "__main__":

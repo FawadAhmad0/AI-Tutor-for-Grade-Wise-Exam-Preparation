@@ -4,7 +4,6 @@ from pathlib import Path
 import numpy as np
 
 import faiss
-from langchain_openai import OpenAIEmbeddings
 
 from config import Config
 from document_processor import DocumentChunk

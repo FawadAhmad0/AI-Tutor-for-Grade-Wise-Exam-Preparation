@@ -8,7 +8,7 @@ langchain-openai==0.0.2
 openai==1.6.1
 
 # Vector Database
-faiss-cpu==1.7.4
+faiss-cpu==1.13.2
 
 # PDF Processing
 pypdf2==3.0.1

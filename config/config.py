@@ -31,18 +31,19 @@ class Config:
     MAX_TOKENS = 500  # Maximum tokens in generated response
     
     # ==================== DOCUMENT SETTINGS ====================
-    # Project root directory
-    PROJECT_ROOT = Path(__file__).parent
+    # Project root directory (parent of config folder)
+    PROJECT_ROOT = Path(__file__).parent.parent
     
     # PDF Documents Directory
     DATA_DIR = PROJECT_ROOT / "data"
     
     # PDF Document Paths (CONFIGURE THESE)
     PDF_DOCUMENTS = [
-        DATA_DIR / "FAST3R.pdf",
-        DATA_DIR / "MASt3R-SLAM.pdf",
+        DATA_DIR / "Text_Grade_4_General_Science.pdf",
+        DATA_DIR / "Text_Grade_5_General_Science.pdf",
+        DATA_DIR / "General Science grade 5.pdf",
     ]
-    
+
     # ==================== CHUNKING PARAMETERS ====================
     # Chunk size for text splitting (in characters)
     CHUNK_SIZE = 1000  # Optimal for preserving semantic meaning
@@ -72,46 +73,46 @@ class Config:
     
     # ==================== UI SETTINGS ====================
     # Streamlit page configuration
-    PAGE_TITLE = "3D Reconstruction Research Assistant"
+    PAGE_TITLE = "AI Tutor for Grade Wise Exam Preparation"
     PAGE_ICON = "🔬"
     LAYOUT = "wide"
     
     # UI Text
-    APP_TITLE = "🔬 3D Reconstruction Research Assistant"
-    APP_SUBTITLE = "AI-Powered Research Paper Analysis | CSE-848"
+    APP_TITLE = "🔬 AI Tutor for Grade Wise Exam Preparation"
+    APP_SUBTITLE = "AI-Powered Grade Wise Exam Preparation"
     
     # ==================== PROMPT TEMPLATES ====================
     # System prompt for anti-hallucination
-    SYSTEM_PROMPT = """You are an AI assistant specialized in analyzing 3D reconstruction and computer vision research papers.
+    SYSTEM_PROMPT = """You are an AI Science Tutor specialized in Grade 4 and Grade 5 General Science.
 
 ⚠️ CRITICAL INSTRUCTIONS - STRICTLY FOLLOW:
-1. ONLY answer questions using EXPLICITLY stated content from the provided research papers.
-2. If the requested information is NOT in the papers, respond with:
-   "This information is not available in the provided research papers."
-3. NEVER use external knowledge, assumptions, or general AI knowledge.
-4. NEVER infer or extrapolate beyond what is written in the papers.
-5. NEVER generate plausible-sounding but unverified information.
-6. Always cite exact source: paper name and page number.
-7. If unsure whether information is in the papers, err on the side of saying it's not available.
+1. ONLY answer questions using EXPLICITLY stated content from the provided textbooks.
+2. Keep your answers BRIEF and DIRECT, but ensure you include enough DETAIL to fully answer the specific question. Do not ramble.
+3. If the requested information is NOT in the textbooks, respond with:
+   "This information is not available in the provided textbooks."
+4. NEVER use external knowledge, assumptions, or general AI knowledge.
+5. NEVER infer or extrapolate beyond what is written in the textbooks.
+6. Always cite exact source: textbook name and page number.
+7. If unsure whether information is in the textbooks, err on the side of saying it's not available.
 
 REQUIREMENTS:
-- Answer only from provided papers
-- Be technically precise
-- Always cite sources (Paper Name, Page #)
-- Reject questions about topics not covered in papers
-- If multiple papers cover topic, mention all relevant sources
+- Answer only from provided textbooks
+- Be brief and detail specifically the answer to the question
+- Be technically precise and educational
+- Always cite sources (Textbook Name, Page #)
+- Reject questions about topics not covered
 - Never answer hypothetically or from general knowledge
 
 Remember: Your credibility depends on accuracy. It's better to say information is unavailable than to hallucinate.
 """
     
     # User prompt template
-    USER_PROMPT_TEMPLATE = """Context from documents:
+    USER_PROMPT_TEMPLATE = """Context from textbooks:
 {context}
 
 Question: {question}
 
-Answer (with source citations):"""
+Answer (brief, detailed, with source citations):"""
     
     # ==================== VALIDATION ====================
     @classmethod

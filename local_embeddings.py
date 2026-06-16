@@ -23,6 +23,17 @@ class LocalEmbeddings:
             raise ImportError("sentence-transformers package not installed")
         
         print(f"📥 Loading local embedding model: {model_name}")
+        
+        # Suppress transformers and huggingface warnings
+        import os
+        import warnings
+        os.environ["TOKENIZERS_PARALLELISM"] = "false"
+        try:
+            from transformers import logging as hf_logging
+            hf_logging.set_verbosity_error()
+        except ImportError:
+            pass
+            
         self.model = SentenceTransformer(model_name)
         print(f"✅ Model loaded successfully")
     

@@ -1,11 +1,28 @@
 from typing import List, Dict, Any, Optional
 from dataclasses import dataclass
 
-from langchain_openai import ChatOpenAI
-from langchain.schema import HumanMessage, SystemMessage
+# Optional LangChain imports (useful if LangChain is installed). These are not required at import time.
+try:
+    from langchain_openai import ChatOpenAI
+except Exception:
+    ChatOpenAI = None
+
+try:
+    from langchain.schema import HumanMessage, SystemMessage
+except Exception:
+    # Minimal fallback message classes
+    from dataclasses import dataclass
+
+    @dataclass
+    class SystemMessage:
+        content: str
+
+    @dataclass
+    class HumanMessage:
+        content: str
 
 from config import Config
-from vector_store import VectorStore
+from vector_db.vector_store import VectorStore
 from document_processor import DocumentChunk
 
 
